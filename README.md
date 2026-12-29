@@ -1,8 +1,9 @@
 # Live Link - https://bhartiya-dhansuraksha-bank.onrender.com
 
 # To Test(Employee Login) - 
-  Email-shiva123@gmail.com
-  Password-Bank@123
+
+  Email - shiva123@gmail.com
+  Password - Bank@123
 
 
 # Bhartiya Dhansuraksha Bank
