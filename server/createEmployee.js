@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs'
 import { createInterface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
 import { z } from 'zod'
-import { pool } from './database.js'
+import { closeDatabase, connectDatabase } from './database.js'
 
 const promptPassword = (label) => new Promise((resolve, reject) => {
   if (!stdin.isTTY || typeof stdin.setRawMode !== 'function') {
@@ -50,8 +50,9 @@ const promptPassword = (label) => new Promise((resolve, reject) => {
 const prompts = createInterface({ input: stdin, output: stdout })
 
 try {
-  const [employees] = await pool.execute("SELECT id FROM users WHERE role = 'employee' LIMIT 1")
-  if (employees.length > 0) {
+  const database = await connectDatabase()
+  const users = database.collection('users')
+  if (await users.findOne({ role: 'employee' }, { projection: { _id: 1 } })) {
     throw new Error('An employee login already exists. This initial setup command can only be used once.')
   }
 
@@ -62,7 +63,6 @@ try {
     name: await prompts.question('Employee full name: '),
     email: await prompts.question('Employee email: '),
   })
-  const { name } = identity
   const email = identity.email.toLowerCase()
   prompts.close()
 
@@ -74,15 +74,19 @@ try {
   }
 
   const passwordHash = await bcrypt.hash(password, 12)
-  await pool.execute(
-    "INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, 'employee')",
-    [name, email, passwordHash],
-  )
+  await users.insertOne({
+    fullName: identity.name,
+    email,
+    passwordHash,
+    role: 'employee',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
   console.log(`Employee login created for ${email}.`)
 } catch (error) {
   prompts.close()
   console.error(error.message)
   process.exitCode = 1
 } finally {
-  await pool.end()
+  await closeDatabase()
 }

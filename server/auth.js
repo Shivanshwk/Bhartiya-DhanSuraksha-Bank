@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken'
+import { ObjectId } from 'mongodb'
 import { config } from './config.js'
-import { pool } from './database.js'
+import { getDatabase } from './database.js'
 
 export const sessionCookie = 'bank_session'
 export const cookieOptions = {
@@ -33,11 +34,11 @@ export const requireAuth = (request, response, next) => {
 
   try {
     const payload = jwt.verify(token, config.jwtSecret)
-    if (typeof payload.sub !== 'string' || !/^\d+$/.test(payload.sub)) {
+    if (typeof payload.sub !== 'string' || !ObjectId.isValid(payload.sub)) {
       response.status(401).json({ error: 'Your session is invalid. Please sign in again.' })
       return
     }
-    request.userId = Number(payload.sub)
+    request.userId = new ObjectId(payload.sub)
     next()
   } catch {
     clearSessionCookie(response)
@@ -51,13 +52,16 @@ export const requireEmployee = (request, response, next) => {
       next(error)
       return
     }
-    pool.execute('SELECT role FROM users WHERE id = ?', [request.userId])
-      .then(([rows]) => {
-        if (!rows[0]) {
+    getDatabase().collection('users').findOne(
+      { _id: request.userId },
+      { projection: { role: 1 } },
+    )
+      .then((employee) => {
+        if (!employee) {
           response.status(401).json({ error: 'Your employee account no longer exists.' })
           return
         }
-        if (rows[0].role !== 'employee') {
+        if (employee.role !== 'employee') {
           response.status(403).json({ error: 'Employee access is required.' })
           return
         }

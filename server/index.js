@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { rateLimit } from 'express-rate-limit'
 import { config } from './config.js'
-import { pool } from './database.js'
+import { closeDatabase, connectDatabase } from './database.js'
 import accountsRouter from './routes/accounts.js'
 import authRouter from './routes/auth.js'
 import loansRouter from './routes/loans.js'
@@ -47,8 +47,12 @@ app.use((error, request, response, next) => {
     response.status(400).json({ error: error.issues[0]?.message || 'The request is invalid.' })
     return
   }
-  if (error.code === 'ER_DUP_ENTRY') {
-    response.status(409).json({ error: 'An account already exists with that email address.' })
+  if (error.code === 11000) {
+    response.status(409).json({ error: 'An account already exists with that email address or account number.' })
+    return
+  }
+  if (Number.isInteger(error.status) && error.status >= 400 && error.status < 500) {
+    response.status(error.status).json({ error: error.message })
     return
   }
   console.error(error)
@@ -56,11 +60,18 @@ app.use((error, request, response, next) => {
 })
 
 try {
-  await pool.query('SELECT 1')
-  app.listen(config.port, '0.0.0.0', () => {
+  await connectDatabase()
+  const server = app.listen(config.port, '0.0.0.0', () => {
     console.log(`Dhansuraksha app listening on port ${config.port}`)
   })
+  const shutdown = () => {
+    server.close(() => {
+      closeDatabase().finally(() => process.exit(0))
+    })
+  }
+  process.once('SIGINT', shutdown)
+  process.once('SIGTERM', shutdown)
 } catch (error) {
-  console.error('Unable to connect to MySQL. Check your .env settings and database availability.', error)
+  console.error('Unable to connect to MongoDB. Check your MONGODB_URI and database network access.', error)
   process.exitCode = 1
 }
