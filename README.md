@@ -1,3 +1,10 @@
+# Live Link - https://bhartiya-dhansuraksha-bank.onrender.com
+
+# To Test(Employee Login) - 
+  Email-shiva123@gmail.com
+  Password-Bank@123
+
+
 # Bhartiya Dhansuraksha Bank
 
 An employee banking desk built with React, Redux, Express, and MongoDB. Employees can search customer accounts, manage account details and transactions, and review loan checks.
